@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Expiring Docs</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0d0f14; --surface:#151820; --surface2:#1c2030;
+  --border:#2a2f3f; --accent:#00e5a0; --accent2:#0090ff;
+  --warn:#ff6b35; --text:#e8ecf4; --muted:#6b7394;
+  --red:#ff4d4d; --yellow:#ffd166;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:13px;min-height:100vh;}
+
+/* LOGIN */
+#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:48px 56px;text-align:center;max-width:400px;width:100%;}
+.login-box h1{font-family:'IBM Plex Mono',monospace;font-size:22px;color:var(--accent);margin-bottom:8px;}
+.login-box p{color:var(--muted);font-size:13px;margin-bottom:32px;line-height:1.6;}
+#google-signin-btn{display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#333;border:none;border-radius:8px;padding:12px 24px;font-size:14px;font-weight:500;cursor:pointer;width:100%;transition:opacity .2s;}
+#google-signin-btn:hover{opacity:.88;}
+#google-signin-btn:disabled{opacity:.5;cursor:not-allowed;}
+
+/* APP */
+#app{display:none;flex-direction:column;min-height:100vh;}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 28px;border-bottom:1px solid var(--border);background:var(--surface);position:sticky;top:0;z-index:100;}
+.logo{font-family:'IBM Plex Mono',monospace;font-size:15px;color:var(--accent);}
+.header-right{display:flex;align-items:center;gap:12px;}
+#user-info{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;}
+#user-avatar{width:28px;height:28px;border-radius:50%;border:1px solid var(--border);display:none;}
+#signout-btn{background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:5px 12px;font-size:12px;cursor:pointer;font-family:'IBM Plex Mono',monospace;transition:all .2s;}
+#signout-btn:hover{border-color:var(--warn);color:var(--warn);}
+
+/* TOOLBAR */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 28px;border-bottom:1px solid var(--border);background:var(--surface);}
+.search-wrap{position:relative;}
+.search-wrap input{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 12px 7px 32px;color:var(--text);font-size:12px;width:220px;outline:none;}
+.search-wrap input:focus{border-color:var(--accent2);}
+.search-wrap input::placeholder{color:var(--muted);}
+.si{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;}
+select.fs{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 10px;color:var(--text);font-size:12px;outline:none;cursor:pointer;}
+.btn{border-radius:6px;padding:7px 14px;font-size:12px;cursor:pointer;font-family:'IBM Plex Mono',monospace;border:1px solid var(--border);background:transparent;color:var(--muted);transition:all .2s;white-space:nowrap;}
+.btn:hover{border-color:var(--accent2);color:var(--accent2);}
+.btn-accent{background:var(--accent);border-color:var(--accent);color:#0d0f14;font-weight:600;}
+.btn-accent:hover{opacity:.85;color:#0d0f14;}
+
+/* STATS */
+.stats-bar{display:flex;flex-wrap:wrap;gap:12px;padding:14px 28px;border-bottom:1px solid var(--border);}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 20px;display:flex;flex-direction:column;gap:2px;min-width:120px;}
+.stat-card-num{font-family:'IBM Plex Mono',monospace;font-size:22px;font-weight:600;line-height:1;}
+.stat-card-label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;}
+.stat-red{color:var(--red);}
+.stat-yellow{color:var(--yellow);}
+.stat-green{color:var(--accent);}
+.stat-blue{color:var(--accent2);}
+
+/* LEGEND */
+.legend{display:flex;gap:16px;padding:8px 28px;border-bottom:1px solid var(--border);font-size:11px;font-family:'IBM Plex Mono',monospace;}
+.leg-item{display:flex;align-items:center;gap:5px;color:var(--muted);}
+.leg-dot{width:10px;height:10px;border-radius:50%;}
+
+/* TABLE */
+.table-wrap{padding:16px 28px 40px;overflow-x:auto;}
+table{width:100%;border-collapse:collapse;min-width:800px;}
+thead{background:var(--surface2);}
+thead th{font-family:'IBM Plex Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);padding:9px 12px;text-align:left;border-bottom:2px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;}
+thead th:hover{color:var(--text);}
+thead th.sort-asc::after{content:' ↑';color:var(--accent);}
+thead th.sort-desc::after{content:' ↓';color:var(--accent);}
+
+/* GROUP HEADER */
+tr.group-hdr td{background:var(--surface2);border-top:2px solid var(--accent);border-bottom:1px solid var(--border);padding:9px 12px;}
+.group-hdr-inner{display:flex;align-items:center;gap:10px;}
+.group-title{font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;color:var(--accent);}
+.group-count{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);}
+.group-toggle{margin-left:auto;background:transparent;border:1px solid var(--border);color:var(--muted);border-radius:4px;padding:2px 10px;font-size:11px;font-family:'IBM Plex Mono',monospace;cursor:pointer;transition:all .2s;}
+.group-toggle:hover{border-color:var(--accent);color:var(--accent);}
+
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s;}
+tbody tr:not(.group-hdr):hover{background:var(--surface);}
+td{padding:8px 12px;vertical-align:middle;}
+td.td-name{font-weight:500;color:#fff;white-space:nowrap;}
+td.td-company{color:var(--muted);font-size:12px;}
+
+/* DAYS LEFT */
+.days-urgent{color:var(--red);font-weight:700;font-family:'IBM Plex Mono',monospace;}
+.days-warn{color:var(--yellow);font-weight:600;font-family:'IBM Plex Mono',monospace;}
+.days-ok{color:var(--accent);font-family:'IBM Plex Mono',monospace;}
+.days-past{color:var(--red);font-weight:700;font-family:'IBM Plex Mono',monospace;}
+
+/* DOC TYPE BADGE */
+.doc-badge{display:inline-block;padding:2px 9px;border-radius:4px;font-size:11px;font-family:'IBM Plex Mono',monospace;font-weight:600;}
+.doc-mc{background:rgba(0,144,255,.15);color:var(--accent2);border:1px solid rgba(0,144,255,.3);}
+.doc-cdl{background:rgba(255,209,102,.15);color:var(--yellow);border:1px solid rgba(255,209,102,.3);}
+.doc-other{background:rgba(107,115,148,.15);color:var(--muted);border:1px solid var(--border);}
+
+/* STATUS BADGE */
+.status-badge{display:inline-block;padding:2px 8px;border-radius:3px;font-size:11px;font-family:'IBM Plex Mono',monospace;}
+.s-active{background:rgba(0,229,160,.12);color:var(--accent);}
+.s-applicant{background:rgba(0,144,255,.12);color:var(--accent2);}
+.s-other{background:rgba(107,115,148,.12);color:var(--muted);}
+
+/* ROW URGENCY STRIPE */
+td.stripe-urgent{border-left:3px solid var(--red);}
+td.stripe-warn{border-left:3px solid var(--yellow);}
+
+.center-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:80px 28px;color:var(--muted);gap:12px;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:13px;}
+.spinner{width:32px;height:32px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.threshold-label{font-size:12px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+.threshold-input{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;width:60px;outline:none;}
+.threshold-input:focus{border-color:var(--accent2);}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login-screen">
+  <div class="login-box">
+    <h1>// expiring-docs</h1>
+    <p>Document expiration tracker.<br>Sign in with your Google account.</p>
+    <button id="google-signin-btn">
+      <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z"/></svg>
+      Sign in with Google
+    </button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <header>
+    <div class="logo">// expiring-docs</div>
+    <div class="header-right">
+      <div id="user-info">
+        <img id="user-avatar" src="" alt="">
+        <span id="user-name"></span>
+      </div>
+      <button id="signout-btn">sign out</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <div class="search-wrap">
+      <span class="si"><svg width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></span>
+      <input type="text" id="search" placeholder="Search driver, company, doc type…">
+    </div>
+    <select class="fs" id="filter-doc">
+      <option value="">All doc types</option>
+      <option>MC</option><option>CDL</option>
+    </select>
+    <select class="fs" id="filter-status">
+      <option value="">All statuses</option>
+      <option>Active</option><option>Applicant</option>
+    </select>
+    <select class="fs" id="filter-company">
+      <option value="">All companies</option>
+    </select>
+    <span class="threshold-label">Show expiring in</span>
+    <input type="number" class="threshold-input" id="threshold" value="60" min="1" max="365">
+    <span class="threshold-label">days</span>
+    <label style="display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;cursor:pointer;">
+      <input type="checkbox" id="include-expired" checked style="accent-color:var(--accent)">
+      Include expired
+    </label>
+    <button class="btn btn-accent" id="refresh-btn">↻ Refresh</button>
+  </div>
+
+  <div class="stats-bar" id="stats-bar"></div>
+
+  <div class="legend">
+    <span class="leg-item"><span class="leg-dot" style="background:var(--red)"></span> Expired or &lt;7 days</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--yellow)"></span> &lt;14 days</span>
+    <span class="leg-item"><span class="leg-dot" style="background:var(--accent)"></span> OK</span>
+  </div>
+
+  <div class="table-wrap">
+    <div id="table-msg" class="center-msg">Sign in and click Refresh to load data</div>
+    <table id="main-table" style="display:none">
+      <thead>
+        <tr>
+          <th data-col="company">Company</th>
+          <th data-col="driver">Driver Name</th>
+          <th data-col="status">Status</th>
+          <th data-col="docType">Doc Type</th>
+          <th data-col="expDate">Expiration Date</th>
+          <th data-col="daysLeft">Days Left</th>
+        </tr>
+      </thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script src="https://apis.google.com/js/api.js"></script>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script>
+const CLIENT_ID = '524732053052-vs90j0q4lhts9pi0i8gp5ld89i55gpd7.apps.googleusercontent.com';
+const SHEET_ID  = '1bzTYyGPPG4NWVq7Tqz_YnUpUxcbmbpS64dgAXDmTtp8';
+const TAB_NAME  = 'Dashboard';
+const SCOPES    = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+
+let allRows = [], sortCol='daysLeft', sortDir='asc';
+let gapiReady=false, gsiReady=false, tokenClient=null;
+
+// GAPI init
+gapi.load('client', async()=>{
+  await gapi.client.init({ discoveryDocs:['https://sheets.googleapis.com/$discovery/rest?version=v4'] });
+  gapiReady=true; maybeEnable();
+});
+window.addEventListener('load',()=>{
+  tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:handleToken});
+  gsiReady=true; maybeEnable();
+});
+function maybeEnable(){ if(gapiReady&&gsiReady) document.getElementById('google-signin-btn').disabled=false; }
+document.getElementById('google-signin-btn').disabled=true;
+document.getElementById('google-signin-btn').addEventListener('click',()=>tokenClient.requestAccessToken({prompt:'consent'}));
+
+function handleToken(resp){
+  if(resp.error){console.error(resp);return;}
+  showApp(); loadData();
+}
+
+document.getElementById('signout-btn').addEventListener('click',()=>{
+  const t=gapi.client.getToken();
+  if(t) google.accounts.oauth2.revoke(t.access_token,()=>{});
+  gapi.client.setToken(null); allRows=[];
+  document.getElementById('app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+});
+
+function showApp(){
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').style.display='flex';
+  fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:`Bearer ${gapi.client.getToken().access_token}`}})
+    .then(r=>r.json()).then(info=>{
+      document.getElementById('user-name').textContent=info.name||info.email;
+      if(info.picture){const av=document.getElementById('user-avatar');av.src=info.picture;av.style.display='block';}
+    }).catch(()=>{});
+}
+
+// LOAD DATA
+document.getElementById('refresh-btn').addEventListener('click', loadData);
+
+async function loadData(){
+  showMsg('<div class="spinner"></div><span>Loading Dashboard sheet…</span>');
+  document.getElementById('main-table').style.display='none';
+  try {
+    const resp = await gapi.client.request({
+      path:`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${encodeURIComponent(TAB_NAME+'!A1:F500')}`
+    });
+    const raw = resp.result.values || [];
+    allRows = parseSheet(raw);
+    updateCompanyFilter();
+    render();
+  } catch(e) {
+    console.error(e);
+    showMsg(`<span style="color:var(--warn)">Error loading sheet: ${e.result?.error?.message||e.message||'unknown'}</span>`);
+  }
+}
+
+function parseSheet(raw) {
+  // Sheet has sections: find rows with Company name / Driver name headers
+  // Data rows: col0=Company, col1=Driver, col2=Status, col3=DocType, col4=ExpDate, col5=DaysLeft
+  const results = [];
+  let inData = false;
+  raw.forEach(r => {
+    const c0 = (r[0]||'').toString().trim();
+    const c1 = (r[1]||'').toString().trim();
+    // Header row detection
+    if (c0.toLowerCase()==='company name' && c1.toLowerCase()==='driver name') { inData=true; return; }
+    // Section header (e.g. "MC Expiring / Expired") — reset but keep going
+    if (c0 && !r[1] && !r[2] && !r[3]) { inData=false; return; }
+    // Empty rows reset
+    if (!c0 && !c1) { inData=false; return; }
+    // Config rows (Expires in next, Include Expired)
+    if (c0.toLowerCase().includes('expires in') || c0.toLowerCase().includes('include expired')) return;
+
+    if (inData && c0 && c1) {
+      const expDate = (r[4]||'').toString().trim();
+      const daysLeft = parseInt(r[5])||0;
+      results.push({
+        company: c0,
+        driver:  c1,
+        status:  (r[2]||'').toString().trim(),
+        docType: (r[3]||'').toString().trim(),
+        expDate,
+        daysLeft,
+      });
+    }
+  });
+  return results;
+}
+
+function parseDate(s){if(!s)return null;const m=String(s).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return new Date(+m[3],+m[1]-1,+m[2]);const d=new Date(s);return isNaN(d)?null:d;}
+function fmtDate(s){const d=parseDate(s);if(!d)return s||'';return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});}
+
+function urgency(daysLeft){
+  if(daysLeft<0) return 'past';
+  if(daysLeft<7) return 'urgent';
+  if(daysLeft<14) return 'warn';
+  return 'ok';
+}
+
+function getFiltered(){
+  const q=document.getElementById('search').value.toLowerCase();
+  const fd=document.getElementById('filter-doc').value;
+  const fs=document.getElementById('filter-status').value;
+  const fc=document.getElementById('filter-company').value;
+  const threshold=parseInt(document.getElementById('threshold').value)||60;
+  const inclExpired=document.getElementById('include-expired').checked;
+  return allRows.filter(r=>{
+    if(!inclExpired && r.daysLeft<0) return false;
+    if(r.daysLeft>threshold && r.daysLeft>=0) return false;
+    if(q && ![r.company,r.driver,r.docType,r.status].join(' ').toLowerCase().includes(q)) return false;
+    if(fd && r.docType!==fd) return false;
+    if(fs && r.status!==fs) return false;
+    if(fc && r.company!==fc) return false;
+    return true;
+  });
+}
+
+function getSorted(list){
+  return [...list].sort((a,b)=>{
+    let va=a[sortCol], vb=b[sortCol];
+    if(typeof va==='number'&&typeof vb==='number') return sortDir==='asc'?va-vb:vb-va;
+    va=String(va||''); vb=String(vb||'');
+    return sortDir==='asc'?va.localeCompare(vb):vb.localeCompare(va);
+  });
+}
+
+function updateCompanyFilter(){
+  const companies=[...new Set(allRows.map(r=>r.company).filter(Boolean))].sort();
+  const sel=document.getElementById('filter-company');
+  const cur=sel.value;
+  sel.innerHTML='<option value="">All companies</option>';
+  companies.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;sel.appendChild(o);});
+  if(companies.includes(cur))sel.value=cur;
+}
+
+function renderStats(filtered){
+  const expired=filtered.filter(r=>r.daysLeft<0).length;
+  const urgent=filtered.filter(r=>r.daysLeft>=0&&r.daysLeft<7).length;
+  const warn=filtered.filter(r=>r.daysLeft>=7&&r.daysLeft<14).length;
+  const ok=filtered.filter(r=>r.daysLeft>=14).length;
+  const mc=filtered.filter(r=>r.docType==='MC').length;
+  const cdl=filtered.filter(r=>r.docType==='CDL').length;
+  document.getElementById('stats-bar').innerHTML=`
+    <div class="stat-card"><div class="stat-card-num">${filtered.length}</div><div class="stat-card-label">Total shown</div></div>
+    <div class="stat-card"><div class="stat-card-num stat-red">${expired}</div><div class="stat-card-label">Expired</div></div>
+    <div class="stat-card"><div class="stat-card-num stat-red">${urgent}</div><div class="stat-card-label">&lt;7 days</div></div>
+    <div class="stat-card"><div class="stat-card-num stat-yellow">${warn}</div><div class="stat-card-label">&lt;14 days</div></div>
+    <div class="stat-card"><div class="stat-card-num stat-green">${ok}</div><div class="stat-card-label">14+ days</div></div>
+    <div class="stat-card"><div class="stat-card-num stat-blue">${mc}</div><div class="stat-card-label">MC docs</div></div>
+    <div class="stat-card"><div class="stat-card-num stat-yellow">${cdl}</div><div class="stat-card-label">CDL docs</div></div>
+  `;
+}
+
+function render(){
+  const filtered=getFiltered();
+  const sorted=getSorted(filtered);
+  renderStats(filtered);
+
+  const tbody=document.getElementById('table-body');
+  tbody.innerHTML='';
+
+  if(!sorted.length){
+    showMsg(allRows.length?'No documents match the filters':'No data loaded — click Refresh');
+    document.getElementById('main-table').style.display='none';
+    return;
+  }
+  document.getElementById('table-msg').style.display='none';
+  document.getElementById('main-table').style.display='table';
+
+  // Group by company
+  const groups={};
+  sorted.forEach(r=>{
+    if(!groups[r.company])groups[r.company]=[];
+    groups[r.company].push(r);
+  });
+  const groupKeys=Object.keys(groups).sort();
+
+  groupKeys.forEach(company=>{
+    const drivers=groups[company];
+    const expiredC=drivers.filter(r=>r.daysLeft<0).length;
+    const urgentC=drivers.filter(r=>r.daysLeft>=0&&r.daysLeft<7).length;
+    const warnC=drivers.filter(r=>r.daysLeft>=7&&r.daysLeft<14).length;
+
+    const gh=document.createElement('tr');
+    gh.className='group-hdr';
+    gh.innerHTML=`<td colspan="6"><div class="group-hdr-inner">
+      <span class="group-title">${company}</span>
+      <span class="group-count">${drivers.length} doc${drivers.length!==1?'s':''}</span>
+      ${expiredC?`<span style="font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--red)">✕ ${expiredC} expired</span>`:''}
+      ${urgentC?`<span style="font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--red)">⚠ ${urgentC} urgent</span>`:''}
+      ${warnC?`<span style="font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--yellow)">! ${warnC} soon</span>`:''}
+      <button class="group-toggle" data-group="${company}">collapse ▲</button>
+    </div></td>`;
+    tbody.appendChild(gh);
+
+    drivers.forEach(r=>{
+      const u=urgency(r.daysLeft);
+      const daysCls=u==='past'||u==='urgent'?'days-urgent':u==='warn'?'days-warn':'days-ok';
+      const stripeCls=u==='past'||u==='urgent'?'stripe-urgent':u==='warn'?'stripe-warn':'';
+      const docCls=r.docType==='MC'?'doc-mc':r.docType==='CDL'?'doc-cdl':'doc-other';
+      const stCls=r.status==='Active'?'s-active':r.status==='Applicant'?'s-applicant':'s-other';
+      const daysLabel=r.daysLeft<0?`${Math.abs(r.daysLeft)}d ago`:`${r.daysLeft}d`;
+
+      const tr=document.createElement('tr');
+      tr.dataset.group=company;
+      tr.innerHTML=`
+        <td class="td-company ${stripeCls}">${r.company}</td>
+        <td class="td-name">${r.driver}</td>
+        <td><span class="status-badge ${stCls}">${r.status}</span></td>
+        <td><span class="doc-badge ${docCls}">${r.docType}</span></td>
+        <td>${fmtDate(r.expDate)}</td>
+        <td><span class="${daysCls}">${daysLabel}</span></td>`;
+      tbody.appendChild(tr);
+    });
+  });
+
+  // Sort indicators
+  document.querySelectorAll('thead th[data-col]').forEach(th=>{
+    th.classList.remove('sort-asc','sort-desc');
+    if(th.dataset.col===sortCol)th.classList.add(sortDir==='asc'?'sort-asc':'sort-desc');
+  });
+
+  // Collapse toggle
+  tbody.onclick=e=>{
+    const btn=e.target.closest('.group-toggle');
+    if(!btn)return;
+    const grp=btn.dataset.group;
+    const collapsed=btn.textContent.includes('expand');
+    tbody.querySelectorAll(`tr[data-group="${CSS.escape(grp)}"]`).forEach(r=>r.style.display=collapsed?'':'none');
+    btn.textContent=collapsed?'collapse ▲':'expand ▼';
+  };
+}
+
+function showMsg(html){
+  const m=document.getElementById('table-msg');
+  m.style.display='flex';m.innerHTML=html;
+}
+
+document.querySelectorAll('thead th[data-col]').forEach(th=>{
+  th.addEventListener('click',()=>{
+    sortCol===th.dataset.col?(sortDir=sortDir==='asc'?'desc':'asc'):(sortCol=th.dataset.col,sortDir='asc');
+    render();
+  });
+});
+['search','filter-doc','filter-status','filter-company','threshold','include-expired'].forEach(id=>{
+  const el=document.getElementById(id);
+  el.addEventListener('input',render);
+  el.addEventListener('change',render);
+});
+</script>
+</body>
+</html>
